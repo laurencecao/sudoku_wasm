@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数独求解器 - 多种算法</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 900px;
+            width: 100%;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .control-group label {
+            font-size: 14px;
+            color: #666;
+            font-weight: 500;
+        }
+        
+        select, button {
+            padding: 12px 20px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        select:hover, button:hover {
+            border-color: #667eea;
+        }
+        
+        select:focus, button:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.3);
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            font-weight: 600;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .sudoku-board {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 1px;
+            background: #333;
+            border: 3px solid #333;
+            margin: 0 auto 30px;
+            max-width: 450px;
+        }
+        
+        .cell {
+            width: 50px;
+            height: 50px;
+            background: white;
+            border: none;
+            text-align: center;
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            transition: all 0.3s;
+        }
+        
+        .cell:focus {
+            outline: none;
+            background: #e8f4fd;
+        }
+        
+        .cell.fixed {
+            background: #f0f0f0;
+            color: #666;
+            cursor: not-allowed;
+        }
+        
+        .cell.fixed:focus {
+            background: #f0f0f0;
+        }
+        
+        .cell.error {
+            background: #ffe6e6;
+            color: #cc0000;
+        }
+        
+        .cell:nth-child(3n) {
+            border-right: 2px solid #333;
+        }
+        
+        .cell:nth-child(9n) {
+            border-right: none;
+        }
+        
+        .cell:nth-child(n+19):nth-child(-n+27),
+        .cell:nth-child(n+46):nth-child(-n+54) {
+            border-bottom: 2px solid #333;
+        }
+        
+        .cell:nth-child(9n-8) {
+            border-left: 2px solid #333;
+        }
+        
+        .results {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin: 10px 0;
+            background: white;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+        
+        .result-item:hover {
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .result-item.success {
+            border-left: 4px solid #28a745;
+        }
+        
+        .result-item.error {
+            border-left: 4px solid #dc3545;
+        }
+        
+        .result-label {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .result-value {
+            color: #666;
+            font-family: monospace;
+        }
+        
+        .result-time {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        
+        .result-time.error {
+            background: #fce4ec;
+            color: #c2185b;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .status {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .status.active {
+            display: block;
+        }
+        
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .status.info {
+            background: #cce5ff;
+            color: #004085;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #667eea;
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .algorithm-info {
+            background: #e7f3ff;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        
+        .algorithm-info h3 {
+            color: #0066cc;
+            margin-bottom: 10px;
+        }
+        
+        .algorithm-info p {
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        @media (max-width: 600px) {
+            .cell {
+                width: 35px;
+                height: 35px;
+                font-size: 16px;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            h1 {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧩 数独求解器</h1>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label>算法选择</label>
+                <select id="algorithm">
+                    <option value="backtrack">回溯算法</option>
+                    <option value="propagate">约束传播</option>
+                    <option value="simulated_annealing">模拟退火</option>
+                    <option value="divide_and_conquer">分而治之</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>难度</label>
+                <select id="difficulty">
+                    <option value="0">简单</option>
+                    <option value="1" selected>中等</option>
+                    <option value="2">困难</option>
+                    <option value="3">专家</option>
+                </select>
+            </div>
+            
+            <button id="newGame">🎲 新游戏</button>
+            <button id="clearBoard">🗑️ 清空</button>
+            <button id="solveBtn">🔍 求解</button>
+            <button id="checkBtn">✓ 检查</button>
+        </div>
+        
+        <div class="sudoku-board" id="board"></div>
+        
+        <div class="status" id="status"></div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>正在计算...</p>
+        </div>
+        
+        <div class="results" id="results"></div>
+        
+        <div class="stats" id="stats"></div>
+        
+        <div class="algorithm-info" id="algoInfo">
+            <h3>📚 算法说明</h3>
+            <p id="algoDescription">选择一种算法来查看说明</p>
+        </div>
+    </div>
+    
+    <script src="wasm_exec.js"></script>
+    <script>
+        let wasmInstance;
+        let isWasmReady = false;
+        const go = new Go();
+
+        // 数独板
+        let board = Array(9).fill().map(() => Array(9).fill(0));
+        let fixed = Array(9).fill().map(() => Array(9).fill(false));
+
+        // 显示初始状态
+        document.getElementById('status').textContent = '正在加载核心组件，请稍候...';
+        document.getElementById('status').className = 'status active info';
+
+        // 只保留一个 onWasmReady
+        window.onWasmReady = () => {
+            console.log("WASM 加载完成，可以调用 Go 函数了");
+            isWasmReady = true;
+            clearStatus();
+            createBoard();
+            newGame();
+            updateAlgoInfo();
+        };
+
+        async function initWasm() {
+            try {
+                const response = await fetch('sudoku.wasm?v=1244');
+                if (!response.ok) {
+                    throw new Error(`fetch sudoku.wasm 失败: ${response.status} ${response.statusText}`);
+                }
+
+                const buffer = await response.arrayBuffer();
+                const result = await WebAssembly.instantiate(buffer, go.importObject);
+                wasmInstance = result.instance;
+
+                console.log("WASM 实例化成功，开始运行 Go");
+                go.run(wasmInstance);
+            } catch (err) {
+                console.error("加载 WASM 失败", err);
+                showStatus("加载核心组件失败，请刷新重试！", "error");
+            }
+        }
+
+        // 创建棋盘
+        function createBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    const cell = document.createElement('input');
+                    cell.type = 'text';
+                    cell.className = 'cell';
+                    cell.maxLength = 1;
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+
+                    cell.addEventListener('input', handleInput);
+                    cell.addEventListener('keydown', handleKeyDown);
+
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function handleInput(e) {
+            const cell = e.target;
+            const value = cell.value;
+
+            if (value && !/^[1-9]$/.test(value)) {
+                cell.value = '';
+                return;
+            }
+
+            const row = parseInt(cell.dataset.row);
+            const col = parseInt(cell.dataset.col);
+
+            board[row][col] = value ? parseInt(value) : 0;
+            cell.value = value;
+            cell.classList.remove('error');
+
+            if (value) {
+                let nextCol = col + 1;
+                let nextRow = row;
+                if (nextCol >= 9) {
+                    nextCol = 0;
+                    nextRow++;
+                }
+                if (nextRow < 9) {
+                    document.querySelector(`[data-row="${nextRow}"][data-col="${nextCol}"]`)?.focus();
+                }
+            }
+        }
+
+        function handleKeyDown(e) {
+            const cell = e.target;
+            const row = parseInt(cell.dataset.row);
+            const col = parseInt(cell.dataset.col);
+
+            switch(e.key) {
+                case 'ArrowUp':
+                    if (row > 0) moveFocus(row - 1, col);
+                    break;
+                case 'ArrowDown':
+                    if (row < 8) moveFocus(row + 1, col);
+                    break;
+                case 'ArrowLeft':
+                    if (col > 0) moveFocus(row, col - 1);
+                    break;
+                case 'ArrowRight':
+                    if (col < 8) moveFocus(row, col + 1);
+                    break;
+                case 'Backspace':
+                case 'Delete':
+                    board[row][col] = 0;
+                    cell.value = '';
+                    cell.classList.remove('error');
+                    break;
+                case 'Tab':
+                    e.preventDefault();
+                    moveFocus(row, col + (e.shiftKey ? -1 : 1));
+                    break;
+            }
+        }
+
+        function moveFocus(row, col) {
+            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            if (cell) cell.focus();
+        }
+
+        function updateBoard() {
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach(cell => {
+                const row = parseInt(cell.dataset.row);
+                const col = parseInt(cell.dataset.col);
+                const value = board[row][col];
+
+                cell.value = value === 0 ? '' : value;
+                cell.classList.remove('error');
+
+                if (fixed[row][col]) {
+                    cell.classList.add('fixed');
+                    cell.readOnly = true;
+                } else {
+                    cell.classList.remove('fixed');
+                    cell.readOnly = false;
+                }
+            });
+        }
+
+        function clearBoard() {
+            board = Array(9).fill().map(() => Array(9).fill(0));
+            fixed = Array(9).fill().map(() => Array(9).fill(false));
+            updateBoard();
+            clearStatus();
+        }
+
+        async function newGame() {
+            if (!isWasmReady) {
+                showStatus('正在加载核心组件，请稍候...', 'info');
+                return;
+            }
+
+            const difficulty = parseInt(document.getElementById('difficulty').value);
+
+            try {
+                const boardJson = generateBoard(difficulty);
+                board = JSON.parse(boardJson);
+                fixed = board.map(row => row.map(val => val !== 0));
+                updateBoard();
+                clearStatus();
+            } catch (error) {
+                console.error('Error generating board:', error);
+                showStatus('生成面板失败', 'error');
+            }
+        }
+
+        function checkBoard() {
+            if (!isWasmReady) {
+                showStatus('正在加载核心组件，请稍候...', 'info');
+                return;
+            }
+
+            try {
+                const boardJson = JSON.stringify(board);
+                const ok = isBoardValid(boardJson);
+                if (ok) {
+                    showStatus('✅ 当前棋盘有效（不违反规则）！', 'success');
+                } else {
+                    showStatus('❌ 当前棋盘有冲突！', 'error');
+                }
+            } catch (error) {
+                console.error('Error checking board:', error);
+                showStatus('检查失败', 'error');
+            }
+        }
+
+        async function solve() {
+            if (!isWasmReady) {
+                showStatus('正在加载核心组件，请稍候...', 'info');
+                return;
+            }
+
+            const algorithm = document.getElementById('algorithm').value;
+            showLoading(true);
+            hideResults();
+
+            setTimeout(() => {
+                try {
+                    const boardJson = JSON.stringify(board);
+                    const resultJson = solveBoard(boardJson, algorithm);
+                    const result = JSON.parse(resultJson);
+
+                    if (result.solved) {
+                        board = result.board;
+                        updateBoard();
+                        showStatus(`✅ 求解成功！用时：${result.time.toFixed(4)}秒`, 'success');
+                        showResult(algorithm, true, result.time, result.board);
+                    } else {
+                        showStatus('❌ 无法求解此数独', 'error');
+                        showResult(algorithm, false, result.time || 0, null);
+                    }
+                } catch (error) {
+                    console.error('Error solving:', error);
+                    showStatus('求解失败，请检查输入', 'error');
+                } finally {
+                    showLoading(false);
+                }
+            }, 50);
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').classList.toggle('active', show);
+            document.getElementById('solveBtn').disabled = show;
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status active ${type}`;
+        }
+
+        function clearStatus() {
+            const status = document.getElementById('status');
+            status.textContent = '';
+            status.className = 'status';
+        }
+
+        function showResult(algorithm, success, time, boardData) {
+            const results = document.getElementById('results');
+            results.innerHTML = `
+                <div class="result-item ${success ? 'success' : 'error'}">
+                    <span class="result-label">算法:</span>
+                    <span class="result-value">${algorithm}</span>
+                </div>
+                <div class="result-item ${success ? 'success' : 'error'}">
+                    <span class="result-label">状态:</span>
+                    <span class="result-value">${success ? '成功' : '失败'}</span>
+                </div>
+                <div class="result-item ${success ? 'success' : 'error'}">
+                    <span class="result-label">用时:</span>
+                    <span class="result-time ${success ? '' : 'error'}">${(time || 0).toFixed(4)} 秒</span>
+                </div>
+            `;
+        }
+
+        function hideResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        function updateAlgoInfo() {
+            const algorithm = document.getElementById('algorithm').value;
+            const descriptions = {
+                'backtrack': '经典回溯算法。从第一个空格开始，尝试填入 1-9，如果冲突则回溯。',
+                'propagate': '约束传播算法。优先填充只有一个候选值的格子，然后回溯。',
+                'simulated_annealing': '模拟退火算法。随机填充后逐步优化。',
+                'divide_and_conquer': '分而治之算法。分块求解后合并。'
+            };
+            document.getElementById('algoDescription').textContent = descriptions[algorithm] || '';
+        }
+
+        document.getElementById('newGame').addEventListener('click', newGame);
+        document.getElementById('clearBoard').addEventListener('click', clearBoard);
+        document.getElementById('solveBtn').addEventListener('click', solve);
+        document.getElementById('checkBtn').addEventListener('click', checkBoard);
+        document.getElementById('algorithm').addEventListener('change', updateAlgoInfo);
+
+        initWasm();
+    </script>
+</body>
+</html>
+

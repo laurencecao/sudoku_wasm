@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>WASM 最小测试</title>
+</head>
+<body>
+  <div id="status">页面开始加载...</div>
+
+  <script>
+    console.log("普通 JS 已开始执行");
+    document.getElementById("status").textContent = "普通 JS 已开始执行";
+  </script>
+
+  <script src="wasm_exec.js"></script>
+
+  <script>
+    console.log("wasm_exec.js 已加载");
+    document.getElementById("status").textContent = "wasm_exec.js 已加载";
+
+    if (typeof Go === "undefined") {
+      console.error("Go is undefined");
+      document.getElementById("status").textContent = "Go 未定义，wasm_exec.js 有问题";
+      throw new Error("Go is undefined");
+    }
+
+    const go = new Go();
+    let isWasmReady = false;
+
+    window.onWasmReady = () => {
+      console.log("onWasmReady 被调用");
+      isWasmReady = true;
+      document.getElementById("status").textContent = "WASM 已就绪";
+    };
+
+    async function initWasm() {
+      try {
+        console.log("开始 fetch sudoku.wasm");
+        document.getElementById("status").textContent = "开始加载 sudoku.wasm";
+
+        const response = await fetch("sudoku.wasm");
+        console.log("fetch 返回:", response.status, response.statusText);
+
+        if (!response.ok) {
+          throw new Error("fetch sudoku.wasm failed: " + response.status);
+        }
+
+        const buffer = await response.arrayBuffer();
+        console.log("arrayBuffer 成功, size =", buffer.byteLength);
+
+        const result = await WebAssembly.instantiate(buffer, go.importObject);
+        console.log("WebAssembly.instantiate 成功");
+
+        go.run(result.instance);
+        console.log("go.run 已调用");
+      } catch (e) {
+        console.error("initWasm 失败:", e);
+        document.getElementById("status").textContent = "initWasm 失败: " + e.message;
+      }
+    }
+
+    initWasm();
+  </script>
+</body>
+</html>
